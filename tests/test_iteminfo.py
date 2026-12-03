@@ -97,6 +97,8 @@ class HelpersTest(unittest.TestCase):
     def test_pool_spec_variants(self):
         self.assertEqual(ii.pool_spec("UC Top Price 42 (8~9강, 117+)", ["UC"], 42), ii.PoolSpec(["UC"], [8, 9], 117, 42))
         self.assertEqual(ii.pool_spec("UC Top Price 105 (10강)", ["UC"], 105), ii.PoolSpec(["UC"], [10], None, 105))
+        # 루돌프 회차(2026-12-03): 'ALL' 은 그 클래스 전원 = 행 수
+        self.assertEqual(ii.pool_spec("DR Top Price ALL 선수팩 (11강)", ["DR"], 35), ii.PoolSpec(["DR"], [11], None, 35))
         spec = ii.pool_spec("[동일확률] LIVE Top Price 17000 (1강)", ["LIVE"], 17000)
         self.assertEqual((spec.strongs, spec.min_ovr), ([1], None))
         self.assertEqual(ii.pool_spec("[AG] 행운의 BP 카드", [], 3), None)

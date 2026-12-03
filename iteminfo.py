@@ -27,7 +27,8 @@ _WS = re.compile(r"\s+")
 _TOP_RE = re.compile(r"기준가\s*TOP\s*(\d+)$")
 _CARD_RE = re.compile(r"^(.+?)\s*\((\d{1,2})강\)$")
 # 'Top Price 105 (11강, 117+)' / '(8~9강, 109+)' / '(10강)' / '(1강)'
-_TP_TITLE_RE = re.compile(r"Top Price\s*(\d+)[^()]*\((\d{1,2})(?:\s*~\s*(\d{1,2}))?강(?:\s*,\s*(\d{2,3})\+)?\)")
+# 'Top Price ALL (11강)' = 그 클래스 전원(2026-12-03 루돌프 회차 'DR Top Price ALL 선수팩') → TOP N = 행 수.
+_TP_TITLE_RE = re.compile(r"Top Price\s*(\d+|ALL)[^()]*\((\d{1,2})(?:\s*~\s*(\d{1,2}))?강(?:\s*,\s*(\d{2,3})\+)?\)")
 _PERIOD_RE = re.compile(r"판매 or 획득 가능 기간\s*:\s*(.+)$")
 
 
@@ -180,7 +181,7 @@ def pool_spec(title: str, grades: Iterable[str], row_count: int) -> Optional[Poo
         class_codes=codes,
         strongs=list(range(lo_i, hi_i + 1)),
         min_ovr=int(ovr) if ovr else None,
-        top_n=int(top_n) if int(top_n) else row_count,
+        top_n=int(top_n) if top_n != "ALL" and int(top_n) else row_count,
     )
 
 
