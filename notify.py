@@ -285,6 +285,13 @@ def build_message(s: dict, max_len: Optional[int] = None) -> str:
     if career_line:
         lines.append(career_line)
 
+    if s["new_seasons"]:
+        ids = ", ".join(str(x.get("season_id") or x.get("class_name") or "?")
+                        for x in s["new_seasons"])
+        lines.append(f"스캔 자료 갱신 필요(새 시즌: {ids})")
+    elif s.get("new_spid_count"):
+        lines.append("스캔 자료 갱신 필요(기존 시즌 신규 카드)")
+
     # 미리보기는 집계 아래로 — 길이 초과로 잘려도 위의 경고/집계는 살아남는다.
     if s["new_traits"]:
         names = list(s["new_traits"].values())
