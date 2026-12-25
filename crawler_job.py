@@ -207,12 +207,28 @@ def make_engine():
     return create_engine(url, pool_pre_ping=True, pool_recycle=600)
 
 
+# 전 카드 목록은 8.9만 행이라 행으로 받으면 1.7MB 다. 버킷마다(매시) 받으면 한 달 1.2GB 로 Supabase
+# 무료 egress(5.5GB)의 1/5 을 쓴다(2026-12-24). 그래서 실행 하나가 목록을 들고 있고, 버킷마다 지문
+# 한 줄만 확인해 바뀌었을 때만 다시 받는다. 받을 때도 문자열 하나로 받아 행마다 붙는 값을 줄인다.
+_SPIDS_FINGERPRINT_SQL = text(
+    f"SELECT concat_ws('/', count(*), sum(spid), bit_xor(hashint8(spid))) FROM {PLAYERS_TABLE} WHERE NOT hidden"
+)
+_SPIDS_SQL = text(
+    f"SELECT string_agg(CAST(spid AS text), ',' ORDER BY spid) FROM {PLAYERS_TABLE} WHERE NOT hidden"
+)
+_spids_cache: Tuple[Optional[str], List[int]] = (None, [])
+
+
 def read_spids(conn) -> List[int]:
     """검색 가능한 선수(players 테이블)의 spid 전체를 정렬해 반환. 숨긴 카드(hidden)는 뺀다 —
     넥슨이 지우거나 다른 시즌 번호로 옮긴 카드라 현재가가 없다(2026-10-30 300→325 이동 5,437장:
     300 쪽 시세는 현재가 없이 옛 추이만 온다). hot 도 이 목록과의 교집합이라 함께 빠진다."""
-    rows = conn.execute(text(f"SELECT DISTINCT spid FROM {PLAYERS_TABLE} WHERE NOT hidden")).all()
-    return sorted({row[0] for row in rows})
+    global _spids_cache
+    fingerprint = conn.execute(_SPIDS_FINGERPRINT_SQL).scalar_one()
+    if _spids_cache[0] != fingerprint:
+        raw = conn.execute(_SPIDS_SQL).scalar_one()
+        _spids_cache = (fingerprint, sorted({int(s) for s in raw.split(",")}) if raw else [])
+    return list(_spids_cache[1])
 
 
 def read_new_spids(conn) -> List[int]:
