@@ -72,7 +72,9 @@ grant usage on schema spend to fco_crawler;
 grant select, insert, update, delete on spend.prob_table      to fco_crawler;
 grant select, insert, update, delete on spend.prob_row        to fco_crawler;
 grant select, insert, update, delete on spend.pack_pool       to fco_crawler;
-grant select, insert, update, delete on spend.pack_pool_card  to fco_crawler;
+grant select, insert, update, delete on spend.pack_pool_set   to fco_crawler;
+-- pack_pool_card 는 pack_pool_set 을 카드마다 한 행으로 펼친 읽기 전용 뷰다(2026-12-31).
+grant select                         on spend.pack_pool_card  to fco_crawler;
 grant select, insert, delete         on spend.price_snapshot  to fco_crawler;
 grant select                         on spend.product         to fco_crawler;
 -- 2026-10-19: 교환·절구 보상 규칙이 회차(spend.event) config 로 옮겨 갔다. 앱 서버 BOOTSTRAP 27 이 적용한다.

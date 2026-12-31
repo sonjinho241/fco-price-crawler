@@ -414,13 +414,16 @@ def sync_pool(engine, sn: int, spec: ii.PoolSpec) -> dict:
             "confirmed_at = CASE WHEN :changed THEN NULL ELSE spend.pack_pool.confirmed_at END"
         ), {"sn": sn, "rule": json.dumps(rule, ensure_ascii=False), "changed": changed})
         if changed:
-            conn.execute(text("DELETE FROM spend.pack_pool_card WHERE sn = :sn AND pool_key = ''"), {"sn": sn})
-            for start in range(0, len(cards), ROW_CHUNK):
-                conn.execute(text(
-                    "INSERT INTO spend.pack_pool_card (sn, pool_key, spid, strong) "
-                    "SELECT :sn, '', (e->>0)::bigint, (e->>1)::smallint "
-                    "FROM jsonb_array_elements(CAST(:payload AS jsonb)) AS e"
-                ), {"sn": sn, "payload": json.dumps(cards[start:start + ROW_CHUNK])})
+            # 강화 단계마다 한 행으로 묶어 쓴다(메인 저장소 scripts/pack_pool_set.sql). pack_pool_card 는 이것을
+            # 펼친 읽기 전용 뷰다. 나눠 보내면 같은 강화 행이 겹치므로 한 번에 보낸다(가장 큰 풀이 약 2만 장).
+            conn.execute(text("DELETE FROM spend.pack_pool_set WHERE sn = :sn AND pool_key = ''"), {"sn": sn})
+            conn.execute(text(
+                "INSERT INTO spend.pack_pool_set (sn, pool_key, strong, spids) "
+                "SELECT :sn, '', c.strong, array_agg(c.spid ORDER BY c.spid) FROM ("
+                "  SELECT (e->>0)::bigint AS spid, (e->>1)::smallint AS strong "
+                "  FROM jsonb_array_elements(CAST(:payload AS jsonb)) AS e) c "
+                "GROUP BY c.strong"
+            ), {"sn": sn, "payload": json.dumps(cards)})
     return {"sn": sn, "changed": changed, **{k: rule[k] for k in ("eligible", "top_n", "unresolved_codes")}}
 
 
