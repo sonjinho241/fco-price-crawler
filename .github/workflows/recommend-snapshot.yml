@@ -1,0 +1,37 @@
+name: recommend-snapshot
+
+# 스쿼드 추천 자료를 하루 한 번 파일로 만들어 Cloudflare R2(비공개)에 올린다(recommend_snapshot_job.py).
+# 실패하면 추천 서버는 직전 파일을 계속 쓴다.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"    # 04:17 UTC = 13:17 KST. 금요일 메타 풀크롤(11:20) 뒤
+    - cron: "17 13 * * 4"   # 목 22:17 KST. 그날 나온 새 카드
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recommend-snapshot
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt "boto3==1.43.100"
+      - name: Build and publish
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: fcomanager-recommend
+        run: python recommend_snapshot_job.py
